@@ -14,7 +14,7 @@ All data is synthetic. Every supplier, address and tax number is invented, and e
 | 1 | Synthetic invoice and payment generator with answer keys | done |
 | 2 | Manual timing run on batch B | workbook and scorer ready; run not done yet |
 | 3 | Invoice field extraction, checked against the answer key | done; Claude reader not yet run on the live API |
-| 4 | PostgreSQL schema and matching rules | planned |
+| 4 | PostgreSQL schema and matching rules | done |
 | 5 | FastAPI endpoints, dashboard page, GitHub Actions CI | planned |
 | 6 | Render deployment and daily matching job | planned |
 | 7 | Timed tool run on batch B, Power BI report, results | planned |
@@ -27,6 +27,15 @@ py -3.15 -m venv .venv
 python -m pip install -e ".[dev]"
 python -m pytest
 ```
+
+The database steps need PostgreSQL 18 with a database and login for the app, and a `.env` file in the
+project folder (never committed) holding the connection string:
+
+```
+DATABASE_URL=postgresql://recon:YOUR_APP_PASSWORD@localhost:5432/recon
+```
+
+Without `DATABASE_URL` the PostgreSQL tests are skipped and everything else still runs.
 
 ## Generating data
 
@@ -104,6 +113,46 @@ Rules reader on batch A:
 
 No document was wrong without being sent for review. The perfect score on text PDFs is expected,
 because the rules were written for these five layouts.
+
+## Matching payments to invoices
+
+```powershell
+python -m recon.match eval --batch A      # read, match and grade in memory against the answer key
+python -m recon.match run --batch A       # read the PDFs, store everything in PostgreSQL and match
+python -m recon.match rematch --batch A   # match what's stored again: the daily job's step
+python -m recon.db check                  # test the database connection
+```
+
+The matching rules are plain Python, not a model, so every decision can be explained and repeated.
+Each match records the rule that made it and each flag carries a reason, such as "Underpaid by 15.00:
+paid 7562.42 against 7577.42".
+
+1. **Duplicates.** The same supplier and number twice is `DUPLICATE_INVOICE`. The same supplier and
+   amount within 14 days, or on the same purchase order, is `SUSPECTED_DUPLICATE`.
+2. **Each payment**, oldest first, goes to the supplier its payee name points to ("BRACKENFIELD OFFICE
+   SUP" is Brackenfield Office Supplies Ltd). It is matched by the invoice numbers in its reference if
+   there are any, otherwise by amount: one open invoice, an invoice less its credit note, or two
+   invoices together.
+3. **Each invoice** is then checked: overdue and unpaid is `MISSING_PAYMENT`, paid in full twice is
+   `DUPLICATE_PAYMENT`, and paid a different total is `AMOUNT_MISMATCH`. A payment that matched
+   nothing is `UNMATCHED_PAYMENT`.
+
+Results:
+
+| Reading | Problems caught | Payments matched | False alarms |
+|---|---|---|---|
+| Every field right (60 generated batches in the tests) | all | all | none |
+| Rules reader on batch A | 13 of 14 | 44 of 48 | 5 |
+
+On batch A every miss and false alarm traces back to one of the five scans the rules reader can't
+read: payments for those invoices look unmatched, and the unread invoices can't be checked. The
+rules were written knowing which kinds of problem the generator plants, so batch B tests them on
+unseen data but not on new kinds of problem.
+
+The schema lives in `src/recon/db/migrations` and is applied automatically. Tables: `batches`,
+`documents`, `payments`, `match_runs`, `matches`, `flags`. Every matching run is kept. The views
+`document_status`, `payment_status` and `exceptions` show the latest run per batch, ready for the
+dashboard and Power BI.
 
 ## Manual timing benchmark
 
