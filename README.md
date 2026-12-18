@@ -12,7 +12,7 @@ All data is synthetic. Every supplier, address and tax number is invented, and e
 | Stage | What | State |
 |---|---|---|
 | 1 | Synthetic invoice and payment generator with answer keys | done |
-| 2 | Manual timing run on batch B | next |
+| 2 | Manual timing run on batch B | workbook and scorer ready; run not done yet |
 | 3 | Invoice field extraction, checked against the answer key | planned |
 | 4 | PostgreSQL schema and matching rules | planned |
 | 5 | FastAPI endpoints, dashboard page, GitHub Actions CI | planned |
@@ -71,3 +71,16 @@ counts:
 
 Batch A is for building and tuning the tool. Batch B is kept back for the timing benchmark: its
 answer key stays sealed until the manual run is finished, and the tool is never tuned against it.
+
+## Manual timing benchmark
+
+```powershell
+python -m recon.benchmark sheet --batch B    # Excel workbook to fill in during the run
+python -m recon.benchmark score --batch B    # afterwards: time, accuracy, problems caught
+```
+
+The workbook has the 50 documents linked from the Invoices tab, the payments already loaded, drop-down
+flags and a stopwatch table. The scorer compares it with the sealed answer key and reports minutes per
+document, data-entry accuracy, payment matching, problems caught and false alarms. The tool's own run
+will be scored with the same measures. The rules for the run are in
+[benchmark/METHOD.md](benchmark/METHOD.md).
