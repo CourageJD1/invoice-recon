@@ -2,16 +2,22 @@
 
 [![Tests](https://github.com/CourageJD1/invoice-recon/actions/workflows/tests.yml/badge.svg)](https://github.com/CourageJD1/invoice-recon/actions/workflows/tests.yml)
 
+**Status:** 6 of 7 stages done. The tool is live and matches every day. Still to come: timing 50
+invoices by hand against the tool (the hours-saved figure) and the Power BI report. See
+[Status](#status) and [Results](#results).
+
 A tool that reads supplier invoices (PDF), matches them to a bank payments export (CSV) and flags
 problems: wrong amounts, missing payments, duplicate invoices and duplicate payments. The headline
 measurement is time saved: matching 50 invoices by hand versus with the tool.
 
-All data is synthetic. Every supplier, address and tax number is invented, and each PDF carries a
-"synthetic test document" footer.
-
 **Live demo:** <https://invoice-recon-oavf.onrender.com> (API documentation at
 [`/docs`](https://invoice-recon-oavf.onrender.com/docs)). It runs on Render's free plan, so the
 first visit after a quiet spell takes about a minute while the service wakes up.
+
+![The dashboard: problems to look at, stat tiles, problems by type and the list of exceptions with reasons](docs/images/dashboard.jpg)
+
+All data is synthetic. Every supplier, address and tax number is invented, and each PDF carries a
+"synthetic test document" footer.
 
 ## Status
 
@@ -24,6 +30,21 @@ first visit after a quiet spell takes about a minute while the service wakes up.
 | 5 | FastAPI endpoints, dashboard page, GitHub Actions CI | done |
 | 6 | Render deployment and daily matching job | done: live, matched daily at 06:00 UTC |
 | 7 | Timed tool run on batch B, Power BI report, results | planned |
+
+## Results
+
+The headline figure, hours saved, comes in stage 7. A person reconciles the held-out batch B by hand
+with a stopwatch ([method](benchmark/METHOD.md)), then the tool processes the same batch, and the
+same code grades both against the batch's sealed answer key: time per document, data-entry accuracy,
+payments matched, problems caught and false alarms. That comparison hasn't been run yet.
+
+Measured so far, on the development batch A:
+
+| What | Result |
+|---|---|
+| Reading invoice fields with the free rules reader | Every field right on all 45 text PDFs; all 5 scans sent for review |
+| Matching, with every field read correctly (60 generated batches) | Every problem caught, no false alarms |
+| Matching, with the rules reader | 13 of 14 problems caught, 44 of 48 payments matched; every miss traces back to an unreadable scan |
 
 ## Setup (Windows, PowerShell)
 
