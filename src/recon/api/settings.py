@@ -5,6 +5,8 @@ RECON_API_TOKEN    token for every change (uploads, matching, corrections). With
                    it the service is read-only: safe for a public demo.
 RECON_READER       "rules" (default, free) or "claude" (uses the Claude API per upload)
 RECON_CLAUDE_MODEL Claude model for the claude reader (default claude-haiku-5-5)
+RECON_DEMO_BATCH   name of a demo batch to load at startup if the database lacks it
+                   (batch A's synthetic content), e.g. "A". Unset: no demo data.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ class Settings:
     api_token: str | None = None
     reader_name: str = "rules"
     claude_model: str | None = None
+    demo_batch: str | None = None
     cache_dir: Path = Path("data") / "cache"
 
     @classmethod
@@ -35,6 +38,7 @@ class Settings:
             api_token=setting("RECON_API_TOKEN"),
             reader_name=reader,
             claude_model=setting("RECON_CLAUDE_MODEL"),
+            demo_batch=setting("RECON_DEMO_BATCH"),
         )
 
     def reader(self):

@@ -18,7 +18,7 @@ All data is synthetic. Every supplier, address and tax number is invented, and e
 | 3 | Invoice field extraction, checked against the answer key | done; Claude reader not yet run on the live API |
 | 4 | PostgreSQL schema and matching rules | done |
 | 5 | FastAPI endpoints, dashboard page, GitHub Actions CI | done |
-| 6 | Render deployment and daily matching job | planned |
+| 6 | Render deployment and daily matching job | ready to deploy; not deployed yet |
 | 7 | Timed tool run on batch B, Power BI report, results | planned |
 
 ## Setup (Windows, PowerShell)
@@ -195,8 +195,18 @@ reader unless `RECON_READER=claude` is set.
 ## Continuous integration
 
 GitHub Actions runs the whole test suite on every pull request and every push to `main`, on Ubuntu
-with Python 3.15 and a PostgreSQL 18 database created for the run. The PostgreSQL tests are
-required there, so they can't be skipped silently.
+with Python 3.14 (what Render runs) and 3.15 (what development uses), each with a PostgreSQL 18
+database created for the run. The PostgreSQL tests are required there, so they can't be skipped
+silently.
+
+## Deployment
+
+[`render.yaml`](render.yaml) describes the Render deployment: the web service and a PostgreSQL 18
+database, both on free plans. Render deploys `main` only after the tests pass. On an empty database
+the service loads the synthetic demo batch by itself, which matters because Render's free databases
+are deleted after 30 days. A free GitHub Actions schedule
+([`daily-match.yml`](.github/workflows/daily-match.yml)) wakes the service every morning and matches
+every batch again. Step-by-step setup: [DEPLOY.md](DEPLOY.md).
 
 ## Manual timing benchmark
 

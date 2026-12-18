@@ -28,9 +28,10 @@ from recon.extract.validate import validate
 from recon.match.payments import parse_payments_csv
 
 from . import queries
+from .demo import ensure_demo_batch
 from .settings import Settings
 
-log = logging.getLogger("recon.api")
+log = logging.getLogger("uvicorn.error.recon")   # shows in uvicorn's (and Render's) log
 
 MAX_PDF_BYTES = 10 * 1024 * 1024
 MAX_CSV_BYTES = 5 * 1024 * 1024
@@ -73,8 +74,10 @@ def create_app(settings: Settings | None = None, connect_fn: Callable | None = N
                 applied = migrate(conn)
                 if applied:
                     log.info("Applied migrations: %s", ", ".join(applied))
+                if settings.demo_batch:
+                    ensure_demo_batch(conn, settings.demo_batch)
         except Exception as err:   # still serve the dashboard and /health, which report the problem
-            log.error("Database unavailable at startup: %s", err)
+            log.error("Database setup failed at startup: %s", err)
         yield
 
     app = FastAPI(
@@ -195,6 +198,18 @@ def create_app(settings: Settings | None = None, connect_fn: Callable | None = N
         batch_id, stored_as_of = batch_or_404(conn, name)
         store.match_batch(conn, batch_id, as_of or stored_as_of)
         return queries.batch_summary(conn, name)
+
+    @app.post("/api/match", tags=["change"], dependencies=changes)
+    def match_all(conn: Conn,
+                  as_of: Annotated[date | None, Query(description="Statement date for every batch; "
+                                                                  "defaults to each batch's own")] = None):
+        """Match every batch again. The daily job calls this."""
+        results = []
+        for batch in queries.list_batches(conn):
+            batch_id, stored_as_of = store.find_batch(conn, batch["name"])
+            run_id, result = store.match_batch(conn, batch_id, as_of or stored_as_of)
+            results.append({"batch": batch["name"], "run": run_id, "flags": len(result.flags)})
+        return results
 
     @app.patch("/api/documents/{document_id}", tags=["change"], dependencies=changes)
     def correct_document(document_id: int, fix: DocumentFix, conn: Conn):
