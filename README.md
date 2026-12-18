@@ -9,6 +9,10 @@ measurement is time saved: matching 50 invoices by hand versus with the tool.
 All data is synthetic. Every supplier, address and tax number is invented, and each PDF carries a
 "synthetic test document" footer.
 
+**Live demo:** <https://invoice-recon-oavf.onrender.com> (API documentation at
+[`/docs`](https://invoice-recon-oavf.onrender.com/docs)). It runs on Render's free plan, so the
+first visit after a quiet spell takes about a minute while the service wakes up.
+
 ## Status
 
 | Stage | What | State |
@@ -18,7 +22,7 @@ All data is synthetic. Every supplier, address and tax number is invented, and e
 | 3 | Invoice field extraction, checked against the answer key | done; Claude reader not yet run on the live API |
 | 4 | PostgreSQL schema and matching rules | done |
 | 5 | FastAPI endpoints, dashboard page, GitHub Actions CI | done |
-| 6 | Render deployment and daily matching job | ready to deploy; not deployed yet |
+| 6 | Render deployment and daily matching job | done: live, matched daily at 06:00 UTC |
 | 7 | Timed tool run on batch B, Power BI report, results | planned |
 
 ## Setup (Windows, PowerShell)
@@ -206,7 +210,8 @@ database, both on free plans. Render deploys `main` only after the tests pass. O
 the service loads the synthetic demo batch by itself, which matters because Render's free databases
 are deleted after 30 days. A free GitHub Actions schedule
 ([`daily-match.yml`](.github/workflows/daily-match.yml)) wakes the service every morning and matches
-every batch again. Step-by-step setup: [DEPLOY.md](DEPLOY.md).
+every batch again. Step-by-step setup: [DEPLOY.md](DEPLOY.md). The live service is at
+<https://invoice-recon-oavf.onrender.com>.
 
 ## Manual timing benchmark
 
