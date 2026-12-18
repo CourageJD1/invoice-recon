@@ -24,13 +24,19 @@ claude = [
     "anthropic>=2.22",
     "pydantic>=2.6",
 ]
+db = [
+    "psycopg[binary]>=3.2",
+]
 dev = [
-    "invoice-recon[datagen,benchmark,claude]",
+    "invoice-recon[datagen,benchmark,claude,db]",
     "pytest>=8",
 ]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+recon = ["db/migrations/*.sql"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
