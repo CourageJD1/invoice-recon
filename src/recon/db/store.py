@@ -58,6 +58,28 @@ def save_payments(conn, batch_id: int, rows: list[dict[str, str]]) -> dict[str, 
     return ids
 
 
+def load_extraction(conn, document_id: int) -> Extraction | None:
+    """One stored document as an Extraction, for a reviewer to correct."""
+    row = conn.execute(
+        f"SELECT file_name, reader, problems, {', '.join(DOCUMENT_FIELDS[4:])} FROM documents WHERE id = %s",
+        (document_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    values = dict(zip(DOCUMENT_FIELDS[4:], row[3:]))
+    return Extraction(file=row[0], source=row[1], problems=list(row[2]), **values)
+
+
+def update_document(conn, document_id: int, e: Extraction) -> None:
+    """Store a reviewer's corrected fields and the result of checking them again."""
+    columns = DOCUMENT_FIELDS[1:]   # everything except the file hash
+    values = (e.source, e.status, list(e.problems), e.doc_type, e.supplier_name, e.supplier_tax_id, e.number,
+              e.issue_date, e.due_date, e.currency, e.po_number, e.related_invoice_number,
+              e.subtotal, e.tax, e.total)
+    assignments = ", ".join(f"{c} = %s" for c in columns)
+    conn.execute(f"UPDATE documents SET {assignments}, loaded_at = now() WHERE id = %s", (*values, document_id))
+
+
 def load_for_matching(conn, batch_id: int) -> tuple[list[Document], list[Payment]]:
     documents = [
         Document(id=r[0], doc_type=r[1], supplier_name=r[2], number=r[3], issue_date=r[4], due_date=r[5],

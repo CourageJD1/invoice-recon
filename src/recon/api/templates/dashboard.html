@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice reconciliation{% if current %}: batch {{ current }}{% endif %}</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface-1: #ffffff;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --border: rgba(11, 11, 11, 0.10);
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --bar: #257de0;
+    --status-good: #0aac23;
+    --status-serious: #f18a59;
+    --status-critical: #dc3c3d;
+    --link: #1b64be;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface-1: #191919;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --border: rgba(255, 255, 255, 0.10);
+      --grid: #303030;
+      --axis: #474747;
+      --bar: #338ced;
+      --link: #84b9f3;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--text-primary);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 24px 48px; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0; }
+  h2 { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
+  .muted { color: var(--text-secondary); }
+  .small { font-size: 13px; }
+  a { color: var(--link); }
+
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 16px 0 20px; }
+  .pill {
+    padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-1);
+    color: var(--text-primary); text-decoration: none; font-size: 14px;
+  }
+  .pill[aria-current="page"] { border-color: var(--bar); box-shadow: inset 0 0 0 1px var(--bar); font-weight: 600; }
+
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .grid { display: grid; gap: 16px; }
+  .top { grid-template-columns: minmax(190px, 1.4fr) repeat(5, minmax(120px, 1fr)); margin-bottom: 16px; }
+  @media (max-width: 980px) {
+    .top { grid-template-columns: repeat(3, 1fr); }
+    .top .hero { grid-column: 1 / -1; }
+  }
+  @media (max-width: 560px) { .top { grid-template-columns: 1fr 1fr; } }
+
+  .hero-value { font-size: 56px; font-weight: 600; line-height: 1.05; margin: 6px 0 4px; }
+  .tile .label { font-size: 13px; color: var(--text-secondary); }
+  .tile .value { font-size: 28px; font-weight: 600; margin-top: 2px; }
+  .tile .note { font-size: 13px; color: var(--text-secondary); }
+
+  /* Ranked horizontal bars: one hue, value at the tip, square at the baseline, 4px rounded end */
+  .bars { margin-top: 14px; }
+  .bar-row { display: grid; grid-template-columns: 170px 1fr; align-items: center; outline: none; cursor: default; }
+  .bar-row:hover .bar, .bar-row:focus-visible .bar { filter: brightness(0.9); }
+  .bar-row:focus-visible { box-shadow: 0 0 0 2px var(--bar); border-radius: 4px; }
+  .bar-name { font-size: 14px; text-align: right; padding-right: 12px; }
+  .bar-track { display: flex; align-items: center; gap: 8px; padding: 5px 48px 5px 0; border-left: 1px solid var(--axis); }
+  .bar { height: 18px; background: var(--bar); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .bar-value { font-size: 14px; font-variant-numeric: tabular-nums; }
+  .tooltip {
+    position: fixed; pointer-events: none; z-index: 10; display: none; max-width: 260px;
+    background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 13px; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--axis); }
+  td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tag { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .icon {
+    display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px;
+    border-radius: 50%; color: #ffffff; font-size: 11px; font-weight: 700; flex: none;
+  }
+  .icon.critical { background: var(--status-critical); }
+  .icon.serious { background: var(--status-serious); color: #0b0b0b; }
+  .icon.good { background: var(--status-good); }
+  .reason { color: var(--text-secondary); }
+  .empty { text-align: center; padding: 48px 20px; }
+  code { font-size: 13px; background: var(--page); padding: 1px 5px; border-radius: 4px; }
+  footer { margin-top: 28px; font-size: 13px; color: var(--text-secondary); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Invoice reconciliation</h1>
+    {% if summary %}
+      <div class="muted small">
+        Statement date {{ summary.as_of }}
+        {% if summary.run %} · last matched {{ summary.run.finished_at[:16] | replace("T", " ") }} UTC{% endif %}
+      </div>
+    {% endif %}
+  </header>
+
+  {% if batches %}
+    <nav class="filters" aria-label="Batches">
+      <span class="muted small">Batch</span>
+      {% for b in batches %}
+        <a class="pill" href="?batch={{ b.name | urlencode }}" {% if b.name == current %}aria-current="page"{% endif %}>{{ b.name }}</a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+
+  {% if error %}
+    <div class="card empty"><h2>{{ error }}</h2><p class="muted">Check DATABASE_URL and that PostgreSQL is running.</p></div>
+  {% elif not batches %}
+    <div class="card empty">
+      <h2>No batches yet</h2>
+      <p class="muted">Load one from the command line with <code>python -m recon.match run --batch A</code>,
+        or upload documents and a payments file through the <a href="/docs">API</a>.</p>
+    </div>
+  {% else %}
+    {% set d = summary.document_outcomes %}
+    {% set p = summary.payment_outcomes %}
+    {% set problem_total = summary.problems.values() | sum %}
+
+    <section class="grid top">
+      <div class="card hero">
+        <div class="muted small">Problems to look at</div>
+        <div class="hero-value">{{ problem_total }}</div>
+        <div class="muted small">
+          {% if summary.run is none %}Not matched yet.
+          {% else %}{{ summary.documents.needs_review }} more document{{ "" if summary.documents.needs_review == 1 else "s" }} need{{ "s" if summary.documents.needs_review == 1 else "" }} reviewing{% endif %}
+        </div>
+      </div>
+        <div class="card tile"><div class="label">Documents</div><div class="value">{{ summary.documents.total }}</div>
+          <div class="note">{{ d.get("credit_note", 0) }} credit note{{ "" if d.get("credit_note", 0) == 1 else "s" }}</div></div>
+        <div class="card tile"><div class="label">Paid in full</div><div class="value">{{ d.get("paid", 0) }}</div>
+          <div class="note">no problems found</div></div>
+        <div class="card tile"><div class="label">Not yet due</div><div class="value">{{ d.get("open", 0) }}</div>
+          <div class="note">unpaid, before due date</div></div>
+        <div class="card tile"><div class="label">Need review</div><div class="value">{{ summary.documents.needs_review }}</div>
+          <div class="note">couldn't be read or checked</div></div>
+        <div class="card tile"><div class="label">Payments matched</div><div class="value">{{ p.get("matched", 0) }}</div>
+          <div class="note">of {{ summary.payments.total }}, with no problem</div></div>
+    </section>
+
+    <section class="card" aria-labelledby="by-type">
+      <h2 id="by-type">Problems by type</h2>
+      <div class="muted small">Invoices affected; unmatched payments are counted as payments.</div>
+      {% if problems %}
+        <div>
+          <div class="bars" role="list">
+            {% for row in problems %}
+              <div class="bar-row" role="listitem" tabindex="0"
+                   aria-label="{{ row.label }}: {{ row.count }}"
+                   data-tip="{{ row.label }}: {{ row.count }} {{ 'payment' if row.flag == 'UNMATCHED_PAYMENT' else 'invoice' }}{{ '' if row.count == 1 else 's' }}">
+                <span class="bar-name">{{ row.label }}</span>
+                <span class="bar-track">
+                  <span class="bar" style="width: {{ row.width }}%"></span>
+                  <span class="bar-value">{{ row.count }}</span>
+                </span>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+        <details>
+          <summary>Show as a table</summary>
+          <table>
+            <thead><tr><th>Problem</th><th class="num">Count</th></tr></thead>
+            <tbody>{% for row in problems %}<tr><td>{{ row.label }}</td><td class="num">{{ row.count }}</td></tr>{% endfor %}</tbody>
+          </table>
+        </details>
+      {% else %}
+        <p class="muted">{{ "No problems found." if summary.run else "Run matching to see problems." }}</p>
+      {% endif %}
+    </section>
+
+    <section class="card" style="margin-top: 16px" aria-labelledby="exceptions">
+      <h2 id="exceptions">Exceptions</h2>
+      <div class="muted small">Every flag from the latest matching run, with the reason it was raised.</div>
+      {% if exceptions %}
+        <table>
+          <thead><tr><th>Problem</th><th>Item</th><th>Supplier or payee</th><th class="num">Amount</th><th>Why</th></tr></thead>
+          <tbody>
+            {% for row in exceptions %}
+              <tr>
+                <td><span class="tag"><span class="icon critical" aria-hidden="true">!</span>{{ row.label }}</span></td>
+                <td>{{ row.item }}{% if row.item_type == "document" and row.reference %}<div class="muted small">{{ row.reference }}</div>{% endif %}</td>
+                <td>{{ row.counterparty or "" }}</td>
+                <td class="num">{{ row.currency }} {{ "{:,.2f}".format(row.amount | float) }}</td>
+                <td class="reason">{{ row.reason }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="muted">None.</p>
+      {% endif %}
+    </section>
+
+    <section class="card" style="margin-top: 16px" aria-labelledby="review">
+      <h2 id="review">Documents to review</h2>
+      <div class="muted small">A person types in or corrects these, then matching runs again.</div>
+      {% if review %}
+        <table>
+          <thead><tr><th>File</th><th>What's wrong</th></tr></thead>
+          <tbody>
+            {% for row in review %}
+              <tr>
+                <td><span class="tag"><span class="icon serious" aria-hidden="true">?</span>{{ row.file_name }}</span></td>
+                <td class="reason">{{ row.problems | join("; ") }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="tag"><span class="icon good" aria-hidden="true">✓</span>Every document was read and checked.</p>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  <footer>
+    Synthetic data for a portfolio project ·
+    <a href="/docs">API documentation</a> · <a href="/health">Service health</a>
+  </footer>
+</main>
+<div class="tooltip" id="tip" role="status"></div>
+<script>
+  (function () {
+    var tip = document.getElementById("tip");
+    function show(row, x, y) {
+      tip.textContent = row.getAttribute("data-tip");
+      tip.style.display = "block";
+      tip.style.left = Math.min(x + 14, window.innerWidth - tip.offsetWidth - 8) + "px";
+      tip.style.top = (y + 14) + "px";
+    }
+    function hide() { tip.style.display = "none"; }
+    document.querySelectorAll(".bar-row").forEach(function (row) {
+      row.addEventListener("mousemove", function (e) { show(row, e.clientX, e.clientY); });
+      row.addEventListener("mouseleave", hide);
+      row.addEventListener("focus", function () {
+        var r = row.getBoundingClientRect();
+        show(row, r.left + r.width / 2, r.top + r.height / 2);
+      });
+      row.addEventListener("blur", hide);
+    });
+  })();
+</script>
+</body>
+</html>

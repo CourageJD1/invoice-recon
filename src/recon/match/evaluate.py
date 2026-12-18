@@ -6,7 +6,6 @@ tool and the manual run are scored by the same rules.
 
 from __future__ import annotations
 
-import csv
 import json
 import time
 from collections import Counter
@@ -20,6 +19,10 @@ from recon.extract.pipeline import ExtractionCache, Reader, file_digest, read_do
 from recon.grading import grade, report_lines
 
 from .engine import Document, Payment, Reconciliation, primary_flag, reconcile
+from .payments import read_payments
+
+__all__ = ["evaluate_batch", "format_report", "grading_rows", "read_batch", "read_payments",
+           "to_document", "to_payment"]
 
 
 def read_batch(batch_dir: Path, reader: Reader, cache: ExtractionCache | None = None) -> list[tuple[Extraction, str]]:
@@ -29,26 +32,6 @@ def read_batch(batch_dir: Path, reader: Reader, cache: ExtractionCache | None = 
         pdf = path.read_bytes()
         read.append((read_document(pdf, path.name, reader, cache), file_digest(pdf)))
     return read
-
-
-def read_payments(batch_dir: Path) -> list[dict[str, str]]:
-    """The bank export's rows, after checking the dates and amounts can be read."""
-    with open(Path(batch_dir) / "payments.csv", encoding="utf-8-sig", newline="") as f:
-        rows = list(csv.DictReader(f))
-    for line, row in enumerate(rows, start=2):
-        try:
-            date.fromisoformat(row["payment_date"])
-        except ValueError:
-            raise ValueError(
-                f"payments.csv line {line}: the date {row['payment_date']!r} isn't written as YYYY-MM-DD. "
-                "If the file was opened and saved in Excel, Excel rewrites dates in the computer's own "
-                "format. Generate the batch again or restore the original file."
-            ) from None
-        try:
-            Decimal(row["amount"])
-        except ArithmeticError:
-            raise ValueError(f"payments.csv line {line}: the amount {row['amount']!r} isn't a number") from None
-    return rows
 
 
 def batch_as_of(batch_dir: Path) -> date:

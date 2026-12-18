@@ -317,7 +317,8 @@ def _check_invoices(ledger: _Ledger, as_of: date, result: Reconciliation) -> Non
                                          payment_id=payment.id))
         elif abs(total_paid - inv.total) > TOLERANCE:
             gap = total_paid - inv.total
-            why = f"{'Overpaid' if gap > 0 else 'Underpaid'} by {abs(gap)}: paid {total_paid} against {inv.total}"
+            why = (f"{'Overpaid' if gap > 0 else 'Underpaid'} by {abs(gap):,.2f}: "
+                   f"paid {total_paid:,.2f} against {inv.total:,.2f}")
             result.flags.append(Flag(F.AMOUNT_MISMATCH, why, document_id=inv.id))
             for payment, _ in paid:
                 result.flags.append(Flag(F.AMOUNT_MISMATCH, f"{why} on {inv.number}", payment_id=payment.id))

@@ -1,40 +1,20 @@
-"""PostgreSQL tests. Each one works in a throwaway schema that is dropped afterwards.
+"""PostgreSQL tests, each in a throwaway schema (the ``conn`` fixture in conftest.py).
 
 Skipped when no DATABASE_URL is set (in the environment or .env).
 """
 
-import uuid
 from datetime import date
 
-import pytest
 from helpers import perfect_extractions
 
 from recon.datagen.scenario import generate_batch
-from recon.db.connection import connect, database_url
 from recon.db.migrate import migrate
 from recon.db.store import match_batch, save_batch, save_documents, save_payments, summary
 from recon.grading import grade
 from recon.match.evaluate import grading_rows
 
-URL = database_url()
-pytestmark = pytest.mark.skipif(URL is None, reason="DATABASE_URL isn't set, so the PostgreSQL tests are skipped")
 AS_OF = date(2026, 10, 31)
 NO_HASH = "0" * 64
-
-
-@pytest.fixture
-def conn():
-    import psycopg
-
-    schema = f"test_{uuid.uuid4().hex[:10]}"
-    with psycopg.connect(URL, autocommit=True) as admin:
-        admin.execute(f'CREATE SCHEMA "{schema}"')
-    try:
-        with connect(URL, schema=schema) as c:
-            yield c
-    finally:
-        with psycopg.connect(URL, autocommit=True) as admin:
-            admin.execute(f'DROP SCHEMA "{schema}" CASCADE')
 
 
 def load(conn, seed=7):
