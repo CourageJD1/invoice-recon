@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "invoice-recon"
+version = "0.1.0"
+description = "Invoice and payment reconciliation: read supplier invoices, match them to payments and flag problems."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+datagen = [
+    "reportlab>=4.2",
+    "pypdfium2>=4.30",
+    "pillow>=11",
+]
+dev = [
+    "invoice-recon[datagen]",
+    "pytest>=8",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
