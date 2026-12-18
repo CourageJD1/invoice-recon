@@ -1,5 +1,7 @@
 # Invoice and payment reconciliation
 
+[![Tests](https://github.com/CourageJD1/invoice-recon/actions/workflows/tests.yml/badge.svg)](https://github.com/CourageJD1/invoice-recon/actions/workflows/tests.yml)
+
 A tool that reads supplier invoices (PDF), matches them to a bank payments export (CSV) and flags
 problems: wrong amounts, missing payments, duplicate invoices and duplicate payments. The headline
 measurement is time saved: matching 50 invoices by hand versus with the tool.
@@ -15,7 +17,7 @@ All data is synthetic. Every supplier, address and tax number is invented, and e
 | 2 | Manual timing run on batch B | workbook and scorer ready; run not done yet |
 | 3 | Invoice field extraction, checked against the answer key | done; Claude reader not yet run on the live API |
 | 4 | PostgreSQL schema and matching rules | done |
-| 5 | FastAPI endpoints, dashboard page, GitHub Actions CI | planned |
+| 5 | FastAPI endpoints, dashboard page, GitHub Actions CI | done |
 | 6 | Render deployment and daily matching job | planned |
 | 7 | Timed tool run on batch B, Power BI report, results | planned |
 
@@ -36,6 +38,13 @@ DATABASE_URL=postgresql://recon:YOUR_APP_PASSWORD@localhost:5432/recon
 ```
 
 Without `DATABASE_URL` the PostgreSQL tests are skipped and everything else still runs.
+
+To make changes through the web service (uploads, matching, corrections), also set a token of your
+own choosing in `.env`. Without it the service is read-only:
+
+```
+RECON_API_TOKEN=any-long-random-string
+```
 
 ## Generating data
 
@@ -153,6 +162,41 @@ The schema lives in `src/recon/db/migrations` and is applied automatically. Tabl
 `documents`, `payments`, `match_runs`, `matches`, `flags`. Every matching run is kept. The views
 `document_status`, `payment_status` and `exceptions` show the latest run per batch, ready for the
 dashboard and Power BI.
+
+## Web service and dashboard
+
+```powershell
+python -m recon.api     # then open http://127.0.0.1:8000
+```
+
+The dashboard shows the latest matching run for each batch: the number of problems to look at, stat
+tiles (paid, not yet due, needing review, payments matched), problems by type, every flag with its
+reason, and the documents waiting for a person to review. Interactive API documentation is at
+`/docs`.
+
+| Method and path | What it does |
+|---|---|
+| `GET /health` | Service and database status |
+| `GET /api/batches` | Batches with document, payment and flag counts |
+| `GET /api/batches/{name}` | Summary of the latest run |
+| `GET /api/batches/{name}/exceptions?flag=` | Flags with reasons |
+| `GET /api/batches/{name}/documents?outcome=` | Documents: paid, open, overdue, problem, needs_review... |
+| `GET /api/batches/{name}/payments?outcome=` | Payments: matched, problem, unmatched |
+| `POST /api/batches` | Create a batch (name and statement date) |
+| `POST /api/batches/{name}/documents` | Upload PDFs; each is read and checked |
+| `POST /api/batches/{name}/payments` | Upload the bank export (CSV) |
+| `POST /api/batches/{name}/match` | Run matching now |
+| `PATCH /api/documents/{id}` | A reviewer's corrections to a document's fields |
+
+Reading is open. Every `POST` and `PATCH` needs `Authorization: Bearer <RECON_API_TOKEN>`, so a public
+demo can't be changed, or used to spend Claude API credit, by visitors. Uploads use the free rules
+reader unless `RECON_READER=claude` is set.
+
+## Continuous integration
+
+GitHub Actions runs the whole test suite on every pull request and every push to `main`, on Ubuntu
+with Python 3.15 and a PostgreSQL 18 database created for the run. The PostgreSQL tests are
+required there, so they can't be skipped silently.
 
 ## Manual timing benchmark
 
