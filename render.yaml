@@ -1,0 +1,35 @@
+# Render Blueprint: the web service and its PostgreSQL database.
+# Render reads this file when you create a Blueprint from the repository. DEPLOY.md
+# walks through it. Both are on Render's free plans.
+
+databases:
+  - name: recon-db
+    plan: free                  # deleted 30 days after creation; DEPLOY.md says how to replace it
+    postgresMajorVersion: "18"  # the same major version as local development and CI
+    region: frankfurt
+    databaseName: recon
+    user: recon
+    ipAllowList: []             # reachable only from Render services, never from the internet
+
+services:
+  - type: web
+    name: invoice-recon
+    runtime: python
+    plan: free                  # sleeps after 15 minutes idle; the next request takes about a minute
+    region: frankfurt           # must match the database's region
+    branch: main
+    autoDeployTrigger: checksPass   # deploy a commit on main only after the GitHub Actions tests pass
+    buildCommand: pip install ".[api,datagen]"
+    startCommand: uvicorn recon.api.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.14.10"        # Render's documented default; CI tests 3.14 as well as 3.15
+      - key: DATABASE_URL
+        fromDatabase:
+          name: recon-db
+          property: connectionString
+      - key: RECON_API_TOKEN
+        generateValue: true     # a random token only Render and you can see; needed for every change
+      - key: RECON_DEMO_BATCH
+        value: A                # load batch A's synthetic content when the database is empty

@@ -1,0 +1,36 @@
+name: Daily matching
+
+# Wakes the deployed service and matches every batch again, once a day.
+# Free, unlike a Render cron job. Set up once (see DEPLOY.md):
+#   repository variable RECON_URL       e.g. https://invoice-recon.onrender.com
+#   repository secret   RECON_API_TOKEN the token Render generated for the service
+# Until RECON_URL is set the job is skipped.
+
+on:
+  schedule:
+    - cron: "0 6 * * *"   # 06:00 UTC every day
+  workflow_dispatch:       # run it by hand from the Actions tab, or: gh workflow run daily-match.yml
+
+permissions:
+  contents: read
+
+jobs:
+  match:
+    if: vars.RECON_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Wake the service (a free service sleeps when idle)
+        env:
+          RECON_URL: ${{ vars.RECON_URL }}
+        run: >
+          curl --fail --silent --show-error --retry 8 --retry-delay 20 --retry-all-errors
+          --max-time 90 "$RECON_URL/health"
+
+      - name: Match every batch
+        env:
+          RECON_URL: ${{ vars.RECON_URL }}
+          RECON_API_TOKEN: ${{ secrets.RECON_API_TOKEN }}
+        run: >
+          curl --fail-with-body --silent --show-error --max-time 300
+          -X POST -H "Authorization: Bearer $RECON_API_TOKEN" "$RECON_URL/api/match"
