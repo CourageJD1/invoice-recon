@@ -16,8 +16,11 @@ datagen = [
     "pypdfium2>=4.30",
     "pillow>=11",
 ]
+benchmark = [
+    "openpyxl>=3.1",
+]
 dev = [
-    "invoice-recon[datagen]",
+    "invoice-recon[datagen,benchmark]",
     "pytest>=8",
 ]
 
