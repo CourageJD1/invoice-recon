@@ -23,14 +23,8 @@ from recon.benchmark.layout import (
     WORKBOOK_NAME,
     column_index,
 )
-from recon.benchmark.score import (
-    check_document,
-    format_report,
-    parse_amount,
-    parse_date,
-    score_workbook,
-    split_numbers,
-)
+from recon.benchmark.score import format_report, score_workbook, split_numbers
+from recon.fieldcheck import check_document, parse_amount, parse_date
 from recon.benchmark.workbook import build_workbook
 from recon.datagen.scenario import generate_batch
 from recon.datagen.writer import write_batch

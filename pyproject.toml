@@ -8,19 +8,24 @@ version = "0.1.0"
 description = "Invoice and payment reconciliation: read supplier invoices, match them to payments and flag problems."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "pypdfium2>=4.30",
+]
 
 [project.optional-dependencies]
 datagen = [
     "reportlab>=4.2",
-    "pypdfium2>=4.30",
     "pillow>=11",
 ]
 benchmark = [
     "openpyxl>=3.1",
 ]
+claude = [
+    "anthropic>=2.22",
+    "pydantic>=2.6",
+]
 dev = [
-    "invoice-recon[datagen,benchmark]",
+    "invoice-recon[datagen,benchmark,claude]",
     "pytest>=8",
 ]
 

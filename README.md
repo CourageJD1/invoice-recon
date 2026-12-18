@@ -13,7 +13,7 @@ All data is synthetic. Every supplier, address and tax number is invented, and e
 |---|---|---|
 | 1 | Synthetic invoice and payment generator with answer keys | done |
 | 2 | Manual timing run on batch B | workbook and scorer ready; run not done yet |
-| 3 | Invoice field extraction, checked against the answer key | planned |
+| 3 | Invoice field extraction, checked against the answer key | done; Claude reader not yet run on the live API |
 | 4 | PostgreSQL schema and matching rules | planned |
 | 5 | FastAPI endpoints, dashboard page, GitHub Actions CI | planned |
 | 6 | Render deployment and daily matching job | planned |
@@ -71,6 +71,39 @@ counts:
 
 Batch A is for building and tuning the tool. Batch B is kept back for the timing benchmark: its
 answer key stays sealed until the manual run is finished, and the tool is never tuned against it.
+
+## Reading invoices
+
+```powershell
+python -m recon.extract read data/batch_A/invoices/doc_001.pdf   # one PDF, fields as JSON
+python -m recon.extract eval --batch A                           # accuracy against the answer key
+```
+
+Two readers return the same result and go through the same checks:
+
+- **rules** (default, free): reads the PDF's text layer by its printed labels ("Invoice no.",
+  "Due date", "Total"...), the way template-based invoice capture works. It's instant, but it can't
+  read scans, and every new supplier layout would need new rules.
+- **claude** (`--reader claude --yes`): sends the PDF to the Claude API and gets the fields back as
+  JSON that must match a fixed schema (structured outputs). It reads scans and unfamiliar layouts.
+  It uses Claude Haiku 5.5 at low effort by default to keep the cost down; set `RECON_CLAUDE_MODEL`
+  to change the model. Results are cached by file hash in `data/cache`, so a PDF is never paid for
+  twice. It hasn't been run against the live API yet; the tests run it through the real SDK against
+  a fake API on this machine.
+
+Every result is checked before it's trusted: required fields present, subtotal plus tax equals the
+total, due date after the issue date and within 120 days of it, and a known currency. Anything that
+fails is marked `needs_review`.
+
+Rules reader on batch A:
+
+| | Documents fully right | Sent for review |
+|---|---|---|
+| Text PDFs | 45 of 45 (every field right) | 0 |
+| Scanned PDFs | 0 of 5 | 5 of 5 |
+
+No document was wrong without being sent for review. The perfect score on text PDFs is expected,
+because the rules were written for these five layouts.
 
 ## Manual timing benchmark
 
