@@ -16,7 +16,8 @@ from recon.grading import grade, report_lines
 from .layout import (
     CHECKPOINTS,
     DEFAULT_MONTHLY_VOLUME,
-    FIRST_DATA_ROW,
+    EXAMPLE_LABEL,
+    EXAMPLE_ROW,
     INVOICE_COLUMNS,
     INVOICE_SHEET,
     PAYMENT_COLUMNS,
@@ -28,10 +29,12 @@ from .layout import (
 
 
 def _read_table(ws, columns: tuple) -> dict[str, dict]:
+    """Rows by file name or payment ID. The example row is skipped by its label, not its position,
+    because sorting the tab in Excel moves it."""
     rows = {}
-    for r in range(FIRST_DATA_ROW, ws.max_row + 1):
+    for r in range(EXAMPLE_ROW, ws.max_row + 1):
         ident = text(ws.cell(r, 1).value)
-        if ident:
+        if ident and ident != EXAMPLE_LABEL:
             rows[ident] = {key: ws.cell(r, c).value for c, (key, *_rest) in enumerate(columns, 1)}
     return rows
 

@@ -185,6 +185,22 @@ def test_mistakes_are_counted(sheet, key):
     assert result["false_alarms"] == [{"item": clean_doc, "flag": "DUPLICATE_PAYMENT"}]
 
 
+def test_sorting_a_tab_does_not_lose_a_row(sheet, key):
+    """Sorting in Excel moves the example row down and a real row into its place."""
+    def swap_example_down(wb):
+        for ws in (wb[INVOICE_SHEET], wb[PAYMENT_SHEET]):
+            for c in range(1, ws.max_column + 1):
+                example, real = ws.cell(EXAMPLE_ROW, c), ws.cell(FIRST_DATA_ROW + 5, c)
+                example.value, real.value = real.value, example.value
+
+    fill_from_key(sheet, key, edit=swap_example_down)
+    result = score_workbook(sheet, key)
+    assert result["data_entry"]["documents_all_correct"] == 50
+    assert result["matching"]["wrong"] == []
+    assert result["problems"]["caught"] == result["problems"]["total"]
+    assert result["false_alarms"] == []
+
+
 def test_blank_workbook_scores_nothing(sheet, key):
     result = score_workbook(sheet, key)
     assert result["time"]["total_min"] is None
